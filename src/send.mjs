@@ -1,5 +1,6 @@
 import { version } from '../package.json';
 import { api, appId, isTestMode } from './config.mjs';
+import { clientData } from './client-data.mjs';
 
 const { location = {} } = globalThis;
 
@@ -21,6 +22,7 @@ export function buildEvent(extra = {}) {
     locale: navigator.language,
     // A string rather than a boolean, matching what every other SDK sends.
     isTestMode: isTestMode ? 'true' : 'false',
+    ...clientData(),
     'TelemetryDeck.SDK.name': sdkName,
     'TelemetryDeck.SDK.version': version,
     'TelemetryDeck.SDK.nameAndVersion': sdkNameAndVersion,

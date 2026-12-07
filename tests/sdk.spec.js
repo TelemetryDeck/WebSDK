@@ -210,3 +210,138 @@ test('No page leave event is sent when `data-page-engagement` is "false"', async
     events.filter((event) => event['url'] === 'http://127.0.0.1:3000/page-engagement-disabled.html')
   ).toHaveLength(1);
 });
+
+const mockClientHints = (page, getHighEntropyValues) =>
+  page.addInitScript(`
+    Object.defineProperty(navigator, 'userAgentData', {
+      configurable: true,
+      get: () => ({ getHighEntropyValues: ${getHighEntropyValues} }),
+    });
+  `);
+
+test.describe('Client data', () => {
+  test.use({
+    viewport: { width: 800, height: 600 },
+    colorScheme: 'dark',
+    timezoneId: 'Asia/Tokyo',
+  });
+
+  test('Sends screen, viewport, preference and page parameters', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+
+    const requestPromise = page.waitForRequest(isPageview);
+    await page.goto('/client-data.html');
+    const event = eventOf(await requestPromise);
+
+    expect(event['TelemetryDeck.Device.screenResolutionWidth']).toEqual(expect.any(Number));
+    expect(event['TelemetryDeck.Device.screenResolutionHeight']).toEqual(expect.any(Number));
+    expect(event['TelemetryDeck.Device.screenScaleFactor']).toEqual(expect.any(Number));
+    expect(event['TelemetryDeck.Device.orientation']).toMatch(/^(Portrait|Landscape)$/);
+    expect(event['TelemetryDeck.Device.timeZone']).toBe('UTC+9');
+    expect(event['TelemetryDeck.Device.isTouchCapable']).toBe(false);
+    expect(event['TelemetryDeck.Device.formFactor']).toBeUndefined();
+    expect(event['TelemetryDeck.Web.Viewport.widthClass']).toBe('640-1023');
+    expect(event['TelemetryDeck.UserPreference.colorScheme']).toBe('Dark');
+    expect(event['TelemetryDeck.Accessibility.isReduceMotionEnabled']).toBe(true);
+    expect(event['TelemetryDeck.RunContext.language']).toBe('de');
+    expect(event['TelemetryDeck.Web.App.displayMode']).toBe('browser');
+    expect(event['TelemetryDeck.Web.Navigation.type']).toBe('navigate');
+  });
+
+  test('Sends no page language when the page has no `lang` attribute', async ({ page }) => {
+    const requestPromise = page.waitForRequest(isPageview);
+    await page.goto('/simple-request.html');
+    const event = eventOf(await requestPromise);
+
+    expect(event['TelemetryDeck.RunContext.language']).toBeUndefined();
+  });
+
+  test('Reports a reload as navigation type', async ({ page }) => {
+    const firstPageview = page.waitForRequest(isPageview);
+    await page.goto('/client-data.html');
+    await firstPageview;
+
+    const secondPageview = page.waitForRequest(isPageview);
+    await page.reload();
+    const event = eventOf(await secondPageview);
+
+    expect(event['TelemetryDeck.Web.Navigation.type']).toBe('reload');
+  });
+
+  test('Sends system version, model and architecture from client hints', async ({ page }) => {
+    await mockClientHints(
+      page,
+      `async () => ({
+        platform: 'macOS',
+        platformVersion: '15.5.0',
+        model: 'Pixel 9',
+        architecture: 'arm',
+        bitness: '64',
+      })`
+    );
+
+    const requestPromise = page.waitForRequest(isPageview);
+    await page.goto('/client-data.html');
+    const event = eventOf(await requestPromise);
+
+    expect(event['TelemetryDeck.Device.systemVersion']).toBe('15.5.0');
+    expect(event['TelemetryDeck.Device.systemMajorVersion']).toBe('15');
+    expect(event['TelemetryDeck.Device.systemMajorMinorVersion']).toBe('15.5');
+    expect(event['TelemetryDeck.Device.modelName']).toBe('Pixel 9');
+    expect(event['TelemetryDeck.Device.architecture']).toBe('arm64');
+  });
+
+  test('Reports Windows 11 from the Windows client hint version', async ({ page }) => {
+    await mockClientHints(
+      page,
+      `async () => ({
+        platform: 'Windows',
+        platformVersion: '15.0.0',
+        model: '',
+        architecture: 'x86',
+        bitness: '64',
+      })`
+    );
+
+    const requestPromise = page.waitForRequest(isPageview);
+    await page.goto('/client-data.html');
+    const event = eventOf(await requestPromise);
+
+    expect(event['TelemetryDeck.Device.systemVersion']).toBe('11');
+    expect(event['TelemetryDeck.Device.systemMajorVersion']).toBe('11');
+    expect(event['TelemetryDeck.Device.systemMajorMinorVersion']).toBeUndefined();
+    expect(event['TelemetryDeck.Device.modelName']).toBeUndefined();
+    expect(event['TelemetryDeck.Device.architecture']).toBe('x86_64');
+  });
+
+  test('Sends the pageview when the client hints never arrive', async ({ page }) => {
+    await mockClientHints(page, `() => new Promise(() => {})`);
+
+    const requestPromise = page.waitForRequest(isPageview);
+    await page.goto('/client-data.html');
+    const event = eventOf(await requestPromise);
+
+    expect(event['url']).toBe('http://127.0.0.1:3000/client-data.html');
+    expect(event['TelemetryDeck.Device.systemVersion']).toBeUndefined();
+  });
+
+  test.describe('iPad in desktop mode', () => {
+    test.use({
+      userAgent:
+        'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Safari/605.1.15',
+    });
+
+    test('Reports a tablet for a Mac user agent with a touch screen', async ({ page }) => {
+      await page.addInitScript(() => {
+        Object.defineProperty(navigator, 'maxTouchPoints', { configurable: true, get: () => 5 });
+      });
+
+      const requestPromise = page.waitForRequest(isPageview);
+      await page.goto('/client-data.html');
+      const event = eventOf(await requestPromise);
+
+      expect(event['TelemetryDeck.Device.isTouchCapable']).toBe(true);
+      expect(event['TelemetryDeck.Device.formFactor']).toBe('tablet');
+    });
+  });
+});

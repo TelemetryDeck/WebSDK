@@ -2,6 +2,7 @@
 
 #### :rocket: Enhancement
 * Send a `TelemetryDeck.Web.pageLeave` event when a page is hidden or unloaded, carrying scroll depth and engaged time as `TelemetryDeck.PageEngagement.*` parameters. On by default, opt out with `data-page-engagement="false"`.
+* Send values that only the browser knows with each event: screen size, scale factor, orientation, time zone, touch screen, viewport width class, color scheme, reduced motion, page language, display mode and navigation type. Chromium browsers also send the real system version, device model and architecture from the client hints. The README lists the parameter names.
 * Send events to the Web events v3 endpoint (`/v3/w/`) as flat events. Parameters sit at the top level of the event instead of inside a `payload` object and keep their JSON types, so numbers such as scroll depth arrive as numbers. `isTestMode` is always sent, as the string `"true"` or `"false"`.
 
 #### :boom: Breaking Change

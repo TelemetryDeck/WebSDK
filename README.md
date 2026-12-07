@@ -28,7 +28,7 @@ The SDK sends two events per page load to the Web events v3 endpoint (`https://n
 
 ### `pageview`
 
-Sent as soon as the script loads. Contains the page `url`, the `referrer`, the browser `locale`, `isTestMode` (`"true"` or `"false"`) and the SDK version (`TelemetryDeck.SDK.name`, `TelemetryDeck.SDK.version` and `TelemetryDeck.SDK.nameAndVersion`).
+Sent when the script loads. In Chromium browsers the SDK first waits for the client hints, for a maximum of 300 ms. Contains the page `url`, the `referrer`, the browser `locale`, `isTestMode` (`"true"` or `"false"`) and the SDK version (`TelemetryDeck.SDK.name`, `TelemetryDeck.SDK.version` and `TelemetryDeck.SDK.nameAndVersion`).
 
 ### `TelemetryDeck.Web.pageLeave`
 
@@ -74,6 +74,33 @@ Page engagement tracking is on by default. To turn it off, add `data-page-engage
   ]
 }
 ```
+
+### Client parameters
+
+Each event also contains values that only the browser knows:
+
+| Parameter                                                                                   | Value                                                                                                          |
+| ------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `TelemetryDeck.Device.screenResolutionWidth`, `TelemetryDeck.Device.screenResolutionHeight` | Screen size in CSS pixels.                                                                                     |
+| `TelemetryDeck.Device.screenScaleFactor`                                                    | Device pixel ratio, for example `2`.                                                                           |
+| `TelemetryDeck.Device.orientation`                                                          | `Portrait` or `Landscape`.                                                                                     |
+| `TelemetryDeck.Device.timeZone`                                                             | Offset from UTC, for example `UTC+1` or `UTC-3:30`.                                                            |
+| `TelemetryDeck.Device.isTouchCapable`                                                       | `true` if the device has a touch screen.                                                                       |
+| `TelemetryDeck.Device.formFactor`                                                           | `tablet` for an iPad that sends the User-Agent of a Mac. In all other cases the ingest server sets this value. |
+| `TelemetryDeck.Web.Viewport.widthClass`                                                     | Width of the viewport in CSS pixels: `0-639`, `640-1023`, `1024-1439` or `1440+`.                              |
+| `TelemetryDeck.UserPreference.colorScheme`                                                  | `Dark` or `Light`.                                                                                             |
+| `TelemetryDeck.Accessibility.isReduceMotionEnabled`                                         | `true` if the visitor asked for less motion.                                                                   |
+| `TelemetryDeck.RunContext.language`                                                         | The `lang` attribute of the page. Not sent if the page has none.                                               |
+| `TelemetryDeck.Web.App.displayMode`                                                         | `standalone` for an installed web app, `browser` in all other cases.                                           |
+| `TelemetryDeck.Web.Navigation.type`                                                         | How the visitor came to the page: `navigate`, `reload`, `back_forward` or `prerender`.                         |
+
+Chromium browsers on HTTPS pages also send client hints. The User-Agent header of these browsers contains fixed values for the system version and the device model. The client hints contain the real values:
+
+| Parameter                                                                                                                       | Value                                                                                       |
+| ------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| `TelemetryDeck.Device.systemVersion`, `TelemetryDeck.Device.systemMajorVersion`, `TelemetryDeck.Device.systemMajorMinorVersion` | Version of the operating system. For Windows the value is `10` or `11`.                     |
+| `TelemetryDeck.Device.modelName`                                                                                                | Device model, for example `Pixel 9`. Usually empty on desktop computers, and then not sent. |
+| `TelemetryDeck.Device.architecture`                                                                                             | `arm64`, `x86_64`, or the value that the browser reports.                                   |
 
 ## Testing locally
 
