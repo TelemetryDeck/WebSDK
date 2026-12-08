@@ -26,7 +26,12 @@ module.exports = defineConfig({
   projects: [
     {
       name: 'chromium',
-      use: { ...devices['Desktop Chrome'] },
+      use: {
+        ...devices['Desktop Chrome'],
+        // With RenderDocument, Playwright does not see or intercept a beacon
+        // that a page sends while it unloads.
+        launchOptions: { args: ['--disable-features=RenderDocument'] },
+      },
     },
 
     {
